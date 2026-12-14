@@ -1,59 +1,86 @@
 pipeline {
+
+        options {          
+            skipDefaultCheckout()
+            disableConcurrentBuilds()      
+    }
+
     agent any
 
      stages {
         stage('Get Code') {
             steps {
-                // Obtener código del repo
-                git 'https://github.com/anieto-unir/helloworld.git'
+                git 'https://github.com/J3yr4m02/cp1a-reto1.git'
+                
+                sh '''
+                    whoami
+                    hostname
+                    echo "${WORKSPACE}"
+                    pwd
+                    ls -la
+                '''
+                
             }
         }
 
     stage('Build') {
         steps {
+            sh '''
             echo 'Eyyyy, esto es Python. No hay que compilar nada!!!'
-	    echo WORKSPACE
-	    bat 'dir'
+	        '''
         }
     }
 
-    stage('Tests')
-    {
-        parallel {
-
-            stage('Unit') {
-                steps {
-                    catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-                        bat '''
-                                set PYTHONPATH=%WORKSPACE%
-                                pytest --junitxml=result-unit.xml test\\unit
-                        '''
+  stage('Tests') {
+            parallel {
+                stage('Unit') {
+                    steps {
+                        catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+                            sh 'PYTHONPATH="$WORKSPACE" pytest --junitxml=result-unit.xml test/unit'
+                            junit 'result-unit.xml'
+                        }
                     }
                 }
-            }
-            
-            stage('Rest') {
-                steps {
-                    bat '''
-                        set FLASK_APP=app\\api.py
-                        set FLASK_ENV=development
-                        start flask run
-                        start java -jar C:\\Unir\\Ejercicios\\wiremock\\wiremock-jre8-standalone-2.28.0.jar --port 9090 --root-dir test\\wiremock
+                stage('Rest') {
+                    steps {
+                        sh '''
 
-						ping 127.0.0.1 -n 5
+                        JENKINS_NODE_COOKIE=dontKillMe FLASK_APP=app/api.py flask run --host=0.0.0.0 > flask.log 2>&1 &
+                        echo $! > flask.pid                        
 
-                        set PYTHONPATH=%WORKSPACE%
-                        pytest --junitxml=result-rest.xml test\\rest
-                    '''
-                }    
-            }    
-        }
+                        java -jar /opt/wiremock/wiremock.jar --port 9090 \
+                        --root-dir test/wiremock > wiremock.log 2>&1 &
+                        echo $! > wiremock.pid
+
+                        for i in $(seq 1 30); do    
+
+                                if curl -s -o /dev/null http://localhost:5000 &&
+                                   curl -s -o /dev/null http://localhost:9090/__admin/mappings; then
+                                   echo "Flask and WireMock ARE ALIIIIVE"
+                                   break
+
+                                fi
+                                sleep 1
+                            done
+                    
+                        pytest --junitxml=result-rest.xml test/rest
+
+                        '''
+                        catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+                        junit 'result-rest.xml'
+                        
+                            }
+                        }
+                    }
+                }
+
+                    }
+                }
+             
+                       post {
+                    always {
+                    sh 'for f in wiremock.pid; do [ -f "$f" ] && kill "$(cat $f)" 2>/dev/null; done; true'
+                    cleanWs ()
+                    }
     }
-    
-    stage ('Results') {
-        steps {
-            junit 'result*.xml'
-        }
-    }
-  }
 }
