@@ -75,11 +75,25 @@ pipeline {
                 }
 
                     }
+
+    stage('Coverage') {
+        steps {
+
+            sh '''
+            PYTHONPATH="$WORKSPACE" coverage run --branch --source=app --omit=app/__init__.py,app/api.py -m pytest test/unit
+            coverage xml
+            '''
+            junit 'coverage.xml'
+
+            recordCoverage qualityGates: [[criticality: 'NOTE', integerThreshold: 85, metric: 'BRANCH', threshold: 85.0],  [criticality: 'NOTE', integerThreshold: 95, metric: 'LOC', threshold: 95.0]], tools: [[parser: 'COBERTURA', pattern: 'coverage.xml']]
+        }
+    }
+
                 }
              
                        post {
                     always {
-                    sh 'for f in wiremock.pid; do [ -f "$f" ] && kill "$(cat $f)" 2>/dev/null; done; true'
+                    sh 'for f in flask.pid wiremock.pid; do [ -f "$f" ] && kill "$(cat $f)" 2>/dev/null; done; true'
                     cleanWs ()
                     }
     }
