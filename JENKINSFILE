@@ -36,7 +36,7 @@ pipeline {
                 stage('Unit') {
                     steps {
                         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-                            sh 'PYTHONPATH="$WORKSPACE" pytest --junitxml=result-unit.xml test/unit'
+                            sh 'PYTHONPATH="$WORKSPACE" coverage run --branch --source=app --omit=app/__init__.py,app/api.py -m pytest --junitxml=result-unit.xml test/unit'
                             junit 'result-unit.xml'
                         }
                     }
@@ -79,11 +79,39 @@ pipeline {
     stage('Coverage') {
         steps {
 
+            catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
             sh '''
-            PYTHONPATH="$WORKSPACE" coverage run --branch --source=app --omit=app/__init__.py,app/api.py -m pytest test/unit
+            coverage report
             coverage xml -o coverage.xml
             '''
-            recordCoverage qualityGates: [[criticality: 'NOTE', integerThreshold: 85, metric: 'BRANCH', threshold: 85.0],  [criticality: 'NOTE', integerThreshold: 95, metric: 'LOC', threshold: 95.0]], tools: [[parser: 'COBERTURA', pattern: 'coverage.xml']]
+           recordCoverage qualityGates: [[metric: 'LINE', threshold: 95.0, criticality: 'UNSTABLE'], [metric: 'LINE', threshold: 85.0, criticality: 'FAILURE'], [metric: 'BRANCH', threshold: 90.0, criticality: 'UNSTABLE'], [metric: 'BRANCH', threshold: 80.0, criticality: 'FAILURE']], tools: [[parser: 'COBERTURA', pattern: 'coverage.xml']]
+            }
+        }
+
+    }
+
+    stage('Bandit') {
+            steps {
+                
+            catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
+            sh 'PYTHONPATH="$WORKSPACE" bandit --exit-zero -r . -f custom -o bandit.out --msg-template "{abspath}:{line}: [{test_id}] {msg}"'         
+            
+            recordIssues tools: [pyLint(name: 'Bandit', pattern: 'bandit.out')], qualityGates: [[threshold: 2, type: 'TOTAL', unstable: true],[threshold: 4, type: 'TOTAL', unstable: false]]
+            
+            }
+
+        }
+    }
+
+
+    stage('Static') {
+        steps {
+            sh'''
+                PYTHONPATH="$WORKSPACE" flake8 --format=pylint --exit-zero app>flake8.out           
+            '''
+
+            recordIssues tools: [flake8(name: 'Flake8', pattern: 'flake8.out')], qualityGates: [[threshold: 8, type: 'TOTAL', unstable: true], [threshold: 10, type: 'TOTAL', unstable: false]]
+
         }
     }
 
