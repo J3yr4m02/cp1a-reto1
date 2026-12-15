@@ -65,6 +65,10 @@ pipeline {
                     
                         pytest --junitxml=result-rest.xml test/rest
 
+                        for f in wiremock.pid; do 
+                                [ -f "$f" ] && kill "$(cat $f)" 2>/dev/null || true;
+                        done
+
                         '''
                         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
                         junit 'result-rest.xml'
@@ -119,7 +123,7 @@ pipeline {
              
                        post {
                     always {
-                    sh 'for f in flask.pid wiremock.pid; do [ -f "$f" ] && kill "$(cat $f)" 2>/dev/null || true; done'
+                    sh 'for f in flask.pid; do [ -f "$f" ] && kill "$(cat $f)" 2>/dev/null || true; done'
                     cleanWs ()
                     }
     }
