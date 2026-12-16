@@ -48,8 +48,7 @@ pipeline {
                         JENKINS_NODE_COOKIE=dontKillMe FLASK_APP=app/api.py flask run --host=0.0.0.0 > flask.log 2>&1 &
                         echo $! > flask.pid                        
 
-                        java -jar /opt/wiremock/wiremock.jar --port 9090 \
-                        --root-dir test/wiremock > wiremock.log 2>&1 &
+                        java -jar /opt/wiremock/wiremock.jar --port 9090 --root-dir test/wiremock > wiremock.log 2>&1 &
                         echo $! > wiremock.pid
 
                         for i in $(seq 1 30); do    
@@ -65,9 +64,8 @@ pipeline {
                     
                         pytest --junitxml=result-rest.xml test/rest
 
-                        for f in wiremock.pid; do 
-                                [ -f "$f" ] && kill "$(cat $f)" 2>/dev/null || true;
-                        done
+                        kill "$(cat wiremock.pid)" 2>/dev/null && echo "WireMock has died"
+                        rm -f wiremock.pid   
 
                         '''
                         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
@@ -80,6 +78,21 @@ pipeline {
 
                     }
 
+    stage('Performance') {
+        steps {
+            catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+            sh '''
+                jmeter -n -t test/jmeter/flask.jmx -f -l flask.jtl
+                '''
+
+                perfReport sourceDataFiles: 'flask.jtl'
+            }
+
+        }
+        
+    }
+    
+    
     stage('Coverage') {
         steps {
 
@@ -121,7 +134,7 @@ pipeline {
 
                 }
              
-                       post {
+                    post {
                     always {
                     sh 'for f in flask.pid; do [ -f "$f" ] && kill "$(cat $f)" 2>/dev/null || true; done'
                     cleanWs ()
