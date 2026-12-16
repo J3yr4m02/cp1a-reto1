@@ -45,7 +45,7 @@ pipeline {
                     steps {
                         sh '''
 
-                        JENKINS_NODE_COOKIE=dontKillMe FLASK_APP=app/api.py flask run --host=0.0.0.0 > flask.log 2>&1 &
+                        FLASK_APP=app/api.py flask run --host=0.0.0.0 > flask.log 2>&1 &
                         echo $! > flask.pid                        
 
                         java -jar /opt/wiremock/wiremock.jar --port 9090 --root-dir test/wiremock > wiremock.log 2>&1 &
@@ -60,13 +60,17 @@ pipeline {
 
                                 fi
                                 sleep 1
-                            done
+                        done
                     
                         pytest --junitxml=result-rest.xml test/rest
 
-                        kill "$(cat wiremock.pid)" 2>/dev/null && echo "WireMock has died"
-                        rm -f wiremock.pid   
+                        for k in flask.pid wiremock.pid; do 
 
+                                [ -f "$k" ] && kill "$(cat $k)" 2>/dev/null  && rm -f "$k" || true;  
+                        done
+
+                            echo "WireMock and Flask are stopped" 
+    
                         '''
                         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
                         junit 'result-rest.xml'
@@ -82,9 +86,24 @@ pipeline {
         steps {
             catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
             sh '''
-                jmeter -n -t test/jmeter/flask.jmx -f -l flask.jtl
-                '''
+            FLASK_APP=app/api.py flask run --host=0.0.0.0 > flask.log 2>&1 &
+            echo $! > flask.pid 
 
+            for i in $(seq 1 30); do    
+
+                            if curl -s -o /dev/null http://localhost:5000; then
+                                echo "Flask is ALIIIIVE for Performance stage"
+                                break
+
+                            fi
+                            sleep 1
+            done 
+
+            jmeter -n -t test/jmeter/flask.jmx -f -l flask.jtl
+                
+            kill "$(cat flask.pid)" 2>/dev/null && rm -f flask.pid && echo "Flask is stopped after Performance stage" || true
+            
+            '''
                 perfReport sourceDataFiles: 'flask.jtl'
             }
 
@@ -101,17 +120,17 @@ pipeline {
             coverage report
             coverage xml -o coverage.xml
             '''
-           recordCoverage qualityGates: [[metric: 'LINE', threshold: 95.0, criticality: 'UNSTABLE'], [metric: 'LINE', threshold: 85.0, criticality: 'FAILURE'], [metric: 'BRANCH', threshold: 90.0, criticality: 'UNSTABLE'], [metric: 'BRANCH', threshold: 80.0, criticality: 'FAILURE']], tools: [[parser: 'COBERTURA', pattern: 'coverage.xml']]
+            recordCoverage qualityGates: [[metric: 'LINE', threshold: 95.0, criticality: 'UNSTABLE'], [metric: 'LINE', threshold: 85.0, criticality: 'FAILURE'], [metric: 'BRANCH', threshold: 90.0, criticality: 'UNSTABLE'], [metric: 'BRANCH', threshold: 80.0, criticality: 'FAILURE']], tools: [[parser: 'COBERTURA', pattern: 'coverage.xml']]
             }
         }
 
     }
 
-    stage('Bandit') {
+    stage('Security Test') {   
             steps {
                 
             catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-            sh 'PYTHONPATH="$WORKSPACE" bandit --exit-zero -r . -f custom -o bandit.out --msg-template "{abspath}:{line}: [{test_id}] {msg}"'         
+            sh 'bandit --exit-zero -r . -f custom -o bandit.out --msg-template "{abspath}:{line}: [{test_id}] {msg}"'
             
             recordIssues tools: [pyLint(name: 'Bandit', pattern: 'bandit.out')], qualityGates: [[threshold: 2, type: 'TOTAL', unstable: true],[threshold: 4, type: 'TOTAL', unstable: false]]
             
@@ -123,21 +142,22 @@ pipeline {
 
     stage('Static') {
         steps {
-            sh'''
-                PYTHONPATH="$WORKSPACE" flake8 --format=pylint --exit-zero app>flake8.out           
-            '''
+            sh'flake8 --format=pylint --exit-zero app>flake8.out'
 
             recordIssues tools: [flake8(name: 'Flake8', pattern: 'flake8.out')], qualityGates: [[threshold: 8, type: 'TOTAL', unstable: true], [threshold: 10, type: 'TOTAL', unstable: false]]
 
-        }
-    }
+            }
 
-                }
-             
-                    post {
-                    always {
-                    sh 'for f in flask.pid; do [ -f "$f" ] && kill "$(cat $f)" 2>/dev/null || true; done'
-                    cleanWs ()
-                    }
+        }
+
+     }
+
+    post {
+        always {
+
+            cleanWs()
+        }
+        
     }
+           
 }
