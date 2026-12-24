@@ -134,28 +134,31 @@ pipeline {
         
     }
     
-    
-    stage('Coverage') {
-        steps {
+    stage('Coverage&Security&Static') { 
+        parallel{    
 
-            catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-            sh '''
+                stage('Coverage') {
+                                    
+                    agent {label 'agent1'}
+                    steps {
 
-            whoami
-            hostname
-            echo "${WORKSPACE}"
-            coverage report
-            coverage xml -o coverage.xml
+                        catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
+                        sh '''
 
-            '''
-            recordCoverage qualityGates: [[metric: 'LINE', threshold: 95.0, criticality: 'UNSTABLE'], [metric: 'LINE', threshold: 85.0, criticality: 'FAILURE'], [metric: 'BRANCH', threshold: 90.0, criticality: 'UNSTABLE'], [metric: 'BRANCH', threshold: 80.0, criticality: 'FAILURE']], tools: [[parser: 'COBERTURA', pattern: 'coverage.xml']]
-            }
-        }
+                        whoami
+                        hostname
+                        echo "${WORKSPACE}"
+                        coverage report
+                        coverage xml -o coverage.xml
 
-    }
+                        '''
+                        recordCoverage qualityGates: [[metric: 'LINE', threshold: 95.0, criticality: 'UNSTABLE'], [metric: 'LINE', threshold: 85.0, criticality: 'FAILURE'], [metric: 'BRANCH', threshold: 90.0, criticality: 'UNSTABLE'], [metric: 'BRANCH', threshold: 80.0, criticality: 'FAILURE']], tools: [[parser: 'COBERTURA', pattern: 'coverage.xml']]
+                        }
+                    }
 
-    stage('Security&Static') { 
-        parallel{
+                }
+
+
                 stage('Security Test') {  
 
                     agent { label 'agent1'} 
