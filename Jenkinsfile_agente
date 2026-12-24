@@ -43,11 +43,14 @@ pipeline {
                 stage('Unit') {
                     steps {
                         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
-                            sh 'PYTHONPATH="$WORKSPACE" coverage run --branch --source=app --omit=app/__init__.py,app/api.py -m pytest --junitxml=result-unit.xml test/unit'
-                            junit 'result-unit.xml
+                            sh '''
+                            PYTHONPATH="$WORKSPACE" coverage run --branch --source=app --omit=app/__init__.py,app/api.py -m pytest --junitxml=result-unit.xml test/unit
                             whoami
                             hostname
-                            echo "${WORKSPACE}"'
+                            echo "${WORKSPACE}"
+                            '''
+                            
+                            junit 'result-unit.xml'
                         }
                     }
                 }
@@ -160,10 +163,13 @@ pipeline {
                             
                         unstash 'cp1a-reto2'    
                         catchError(buildResult: 'FAILURE', stageResult: 'FAILURE') {
-                        sh 'bandit --exit-zero -r . -f custom -o bandit.out --msg-template "{abspath}:{line}: [{test_id}] {msg}"
+                        sh '''
+                            bandit --exit-zero -r . -f custom -o bandit.out --msg-template "{abspath}:{line}: [{test_id}] {msg}"
                             whoami
                             hostname
-                            echo "${WORKSPACE}"'
+                            echo "${WORKSPACE}"
+                            
+                        '''
                         
                         recordIssues tools: [pyLint(name: 'Bandit', pattern: 'bandit.out')], qualityGates: [[threshold: 2, type: 'TOTAL', unstable: true],[threshold: 4, type: 'TOTAL', unstable: false]]
                         
@@ -190,10 +196,13 @@ pipeline {
                         steps {
 
                         unstash 'cp1a-reto2'  
-                        sh'flake8 --format=pylint --exit-zero app>flake8.out
+                        sh'''
+                            flake8 --format=pylint --exit-zero app>flake8.out
                             whoami
                             hostname
-                            echo "${WORKSPACE}"'
+                            echo "${WORKSPACE}"
+                            
+                        '''
 
                         recordIssues tools: [flake8(name: 'Flake8', pattern: 'flake8.out')], qualityGates: [[threshold: 8, type: 'TOTAL', unstable: true], [threshold: 10, type: 'TOTAL', unstable: false]]
 
