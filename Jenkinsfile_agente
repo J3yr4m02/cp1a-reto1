@@ -50,6 +50,9 @@ pipeline {
                             echo "${WORKSPACE}"
                             '''
                             
+                            stash name: 'coverage-data', 
+                                  includes: '.coverage'
+
                             junit 'result-unit.xml'
                         }
                     }
@@ -141,6 +144,10 @@ pipeline {
                                     
                     agent {label 'agent1'}
                     steps {
+
+                        unstash 'cp1a-reto2'
+                        unstash 'coverage-data'
+
 
                         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
                         sh '''
