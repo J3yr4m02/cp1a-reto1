@@ -10,7 +10,7 @@ pipeline {
      stages {
         stage('Get Code') {
             steps {
-                git 'https://github.com/J3yr4m02/cp1a-reto2.git'
+                git 'https://github.com/J3yr4m02/cp1a-reto1.git'
                 
                 sh '''
                     whoami
@@ -49,10 +49,6 @@ pipeline {
                             hostname
                             echo "${WORKSPACE}"
                             '''
-                            
-                            stash name: 'coverage-data', 
-                                  includes: '.coverage'
-
                             junit 'result-unit.xml'
                         }
                     }
@@ -142,12 +138,8 @@ pipeline {
 
                 stage('Coverage') {
                                     
-                    agent {label 'agent1'}
+                    agent {label 'Built-In Node'}
                     steps {
-
-                        unstash 'cp1a-reto2'
-                        unstash 'coverage-data'
-
 
                         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
                         sh '''
