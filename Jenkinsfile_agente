@@ -208,15 +208,16 @@ pipeline {
 
                              }
 
-                        }
-
                 post {
                     always {
 
                         cleanWs()
                     }
                     
-                } 
+                }
+
+                        }
+ 
 
              } 
                
