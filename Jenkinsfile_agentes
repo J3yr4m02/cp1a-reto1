@@ -13,6 +13,7 @@ pipeline {
                 git 'https://github.com/J3yr4m02/cp1a-retos.git'
                 
                 sh '''
+                    pwd
                     whoami
                     hostname
                     echo "${WORKSPACE}"
