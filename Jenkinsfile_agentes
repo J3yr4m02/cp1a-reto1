@@ -5,7 +5,7 @@ pipeline {
             disableConcurrentBuilds()      
     }
 
-    agent any
+    agent {label 'built-in'}
 
      stages {
         stage('Get Code') {
@@ -138,7 +138,6 @@ pipeline {
 
                 stage('Coverage') {
                                     
-                    agent {label 'Built-In Node'}
                     steps {
 
                         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
@@ -154,14 +153,6 @@ pipeline {
                         recordCoverage qualityGates: [[metric: 'LINE', threshold: 95.0, criticality: 'UNSTABLE'], [metric: 'LINE', threshold: 85.0, criticality: 'FAILURE'], [metric: 'BRANCH', threshold: 90.0, criticality: 'UNSTABLE'], [metric: 'BRANCH', threshold: 80.0, criticality: 'FAILURE']], tools: [[parser: 'COBERTURA', pattern: 'coverage.xml']]
                         }
                     }
-
-                post {
-                    always {
-
-                        cleanWs()
-                    }
-                    
-                }    
 
                 }
 
