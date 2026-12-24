@@ -138,7 +138,6 @@ pipeline {
 
                 stage('Coverage') {
                                     
-                    agent {label 'built-in'}
                     steps {
 
                         catchError(buildResult: 'UNSTABLE', stageResult: 'FAILURE') {
