@@ -221,21 +221,36 @@ pipeline {
 
                 stage ('FlashAlive') {
                     steps {
-                        
-                    sh '''
-                        pkill -f "flask run" || true
-                        JENKINS_NODE_COOKIE=dontKillMe FLASK_APP=app/api.py flask run --host=0.0.0.0 > flask.log 2>&1 &
-                        echo $! > flask.pid
+                        sh '''
 
-                        for i in $(seq 1 30); do
+                            FLASK_APP=app/api.py flask run --host=0.0.0.0 > flask.log 2>&1 &
+                            echo $! > flask.pid 
+
+                            for i in $(seq 1 30); do    
+
                             if curl -s -o /dev/null http://localhost:5000; then
                                 echo "Flask is ALIIIIVE for FlaskAlive stage"
                                 break
+
                             fi
                             sleep 1
-                        done
-                    '''
-                                }
+                            done
+                        '''
+
+                                sh '''
+            pkill -f "flask run" || true
+            JENKINS_NODE_COOKIE=dontKillMe FLASK_APP=app/api.py flask run --host=0.0.0.0 > flask.log 2>&1 &
+            echo $! > flask.pid
+
+            for i in $(seq 1 30); do
+                if curl -s -o /dev/null http://localhost:5000; then
+                    echo "Flask is ALIIIIVE for FlaskAlive stage"
+                    break
+                fi
+                sleep 1
+            done
+        '''
+                    }
                 }
  
 
