@@ -10,7 +10,7 @@ pipeline {
      stages {
         stage('Get Code') {
             steps {
-                git branch: 'feature_fix_coverage', url: 'https://github.com/J3yr4m02/cp1a-retos.git'
+                git branch: 'develop', url: 'https://github.com/J3yr4m02/cp1a-retos.git'
                 
                 sh '''
                     whoami
